@@ -76,6 +76,6 @@ export function mixHex(a: string, b: string, t: number) {
  * Contraste ≥ 3:1 sur une carte, dans les deux thèmes.
  */
 export const partColor: Record<WorkoutPart, string> = isDark
-  ? { technique: '#836BEA', revision: '#927BF3', oreille: '#A18BFD', mapping: '#B5A3FF', perroquet: '#C7BAFF', creer: '#D9D0FF' }
-  : { technique: '#492C8D', revision: '#5A37A5', oreille: '#6941BA', mapping: '#7B53CC', perroquet: '#8F6DD4', creer: '#A083DA' };
+  ? { technique: '#836BEA', revision: '#927BF3', oreille: '#A18BFD', rythme: '#AB97FE', mapping: '#B5A3FF', perroquet: '#C7BAFF', creer: '#D9D0FF' }
+  : { technique: '#492C8D', revision: '#5A37A5', oreille: '#6941BA', rythme: '#7249C3', mapping: '#7B53CC', perroquet: '#8F6DD4', creer: '#A083DA' };
 export const space = (n: number) => n * 4;

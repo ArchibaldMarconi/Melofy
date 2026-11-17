@@ -2051,6 +2051,47 @@ export function generate(t: ExerciseTemplate, overrides: Params | undefined, see
         expected: { kind: 'sequence', notes: rb.onsets.map((o, i) => ({ midi: midis[i], start: o, dur: 0.5 })), checkRhythm: true, octaveAgnostic: true },
         hint: `Lis d'abord le rythme en comptant (${countingHint(rb.items, perBar)}), puis la 1re note : ${pcName(midis[0])}.` };
     }
+    case 'tonic_memory': {
+      // travail de la tonalité : la tonique sonne UNE fois, au tout début ; ensuite des notes s'enchaînent et chacune se
+      // situe par rapport à elle, sans qu'on la rejoue (ni bourdon, ni cadence) : c'est l'oreille qui la garde
+      const degMode = String(p.noms ?? 'degres') === 'degres';
+      const pool = degMode ? nums(p.degres, [1, 3, 5]) : nums(p.intervalles, [4, 7, 12]);
+      const n = num(p.questions, 5);
+      const answers: number[] = [];
+      for (let i = 0; i < n; i++) {
+        // jamais deux fois la même note d'affilée : la 2e ne demanderait plus de revenir à la tonique
+        const cands = pool.length > 1 ? pool.filter((x) => x !== answers[i - 1]) : pool;
+        answers.push(pick(r, cands));
+      }
+      const label = (x: number) => (degMode ? String(x) : INTERVAL_LABEL[x]);
+      const items: QuizItem[] = answers.map((x, i) => ({
+        stimulus: [{ midi: degMode ? degreeToMidi(tonic, x) : tonic + x, start: 0, dur: 1.5 }], tempo: 80,
+        intro: i === 0 ? [{ midi: tonic, start: 0, dur: 2 }] : undefined,
+        choices: [...pool].sort((a, b) => a - b).map((c) => choice(String(c), label(c))), answerId: String(x),
+        layout: degMode ? undefined : 'collier',
+      }));
+      return { ...v, prompt: degMode
+        ? `La tonique ne sonne qu'une fois : garde-la en tête. Puis ${n} notes : quel degré pour chacune ?`
+        : `La tonique ne sonne qu'une fois : garde-la en tête. Puis ${n} notes : quel intervalle depuis la tonique ?`,
+      expected: { kind: 'quiz', items },
+      hint: 'Avant chaque note, chante la tonique dans ta tête ; puis monte depuis elle jusqu\'à la note entendue, marche par marche.' };
+    }
+    case 'internal_clock': {
+      // horloge interne : décompte, quelques mesures avec le clic, puis le clic se tait ; on continue de taper chaque temps
+      // en silence, et le clic revient pour une mesure : l'écart au moment du retour dit si le tempo a tenu
+      const perBar = num(p.mesure, 4);
+      const lead = Math.max(1, num(p.mesures_clic, 2)) * perBar;
+      const silentBars = Math.max(1, num(p.mesures_silence, 1));
+      const silent = silentBars * perBar;
+      const beats = lead + silent + perBar;
+      return {
+        ...v, perBar, prompt: `Tape chaque temps avec le clic. Il se tait pendant ${silentBars} mesure${silentBars > 1 ? 's' : ''} : continue au même tempo jusqu'à ce qu'il revienne.`,
+        countInBeats: perBar, clickDuringCapture: true, simultaneous: true, clickSilent: [lead, lead + silent],
+        captureMs: beatsToMs(beats, tempo) + 400, answerUI: 'tap',
+        expected: { kind: 'clock', beats, silentFrom: lead, silentTo: lead + silent },
+        hint: 'Pendant le silence, compte à voix basse « 1, 2, 3, 4 » et garde le pied qui bat : ne presse pas, ne ralentis pas.',
+      };
+    }
   }
 }
 

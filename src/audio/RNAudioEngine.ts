@@ -117,9 +117,9 @@ export class ExpoAudioEngine implements AudioEngine {
     this.playBuffer(this.mixer.renderNote(midi, instrument)).then((p) => { this.players.add(p); setTimeout(() => this.release(p), 1500); }).catch(() => {});
   }
 
-  clicks(beats: number, tempo: number, delayMs = 60, perBar = 4): Playback {
+  clicks(beats: number, tempo: number, delayMs = 60, perBar = 4, silent?: [number, number]): Playback {
     const totalMs = (beats * 60000) / tempo;
-    return this.schedule(() => this.mixer.renderClickTrack(beats, tempo, perBar).data, delayMs, totalMs);
+    return this.schedule(() => this.mixer.renderClickTrack(beats, tempo, perBar, silent).data, delayMs, totalMs);
   }
 
   /** Lecture d'un tampon déjà calculé (métronome, accordeur) : en boucle ou non */

@@ -27,15 +27,23 @@ export function QuizRunner({ items, color, tonic, instrument, rate, onDone, onRe
   // les sons de la question : coupés dès que l'élève répond, ou qu'un autre son démarre (jamais deux à la fois)
   const sounds = useRef(soundGroup()).current;
   useEffect(() => () => sounds.stop(), []); // eslint-disable-line react-hooks/exhaustive-deps
-  const play = useCallback(async () => {
+  // `first` : la toute première écoute de la question ; seule elle joue l'intro (la tonique à mémoriser), jamais la réécoute
+  const play = useCallback(async (first = false) => {
     const t = sounds.fresh();
+    if (first && it.intro?.length) {
+      await sounds.play(it.intro, { tempo: it.tempo, instrument }).done;
+      if (!sounds.alive(t)) return;
+      // un temps de silence : la tonique se pose avant la 1re note
+      await new Promise((res) => setTimeout(res, 500));
+      if (!sounds.alive(t)) return;
+    }
     if (it.referenceTonic) {
       await sounds.play(minor ? minorReference(it.tonic ?? tonic) : referenceEvents(it.tonic ?? tonic), { tempo: REFERENCE_TEMPO, instrument }).done;
       if (!sounds.alive(t)) return;
     }
     if (it.stimulus.length) sounds.play(it.stimulus, { tempo: it.tempo, rate, instrument });
   }, [it, tonic, instrument, rate]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { play(); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { play(true); }, [i]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [review, setReview] = useState(false);
   const advance = (next: string[]) => {

@@ -16,8 +16,8 @@ export interface AudioEngine {
   now(): number;
   play(events: NoteEvent[], o: PlayOptions): Playback;
   playNote(midi: number, instrument?: Instrument): void;
-  /** perBar : temps par mesure (accent sur le 1er temps de chaque mesure) */
-  clicks(beats: number, tempo: number, delayMs?: number, perBar?: number): Playback;
+  /** perBar : temps par mesure (accent sur le 1er temps de chaque mesure) ; silent : temps [début, fin[ sans clic */
+  clicks(beats: number, tempo: number, delayMs?: number, perBar?: number, silent?: [number, number]): Playback;
   startDrone(midis: number[]): void;
   /** volume du bourdon, 0 à 1 */
   droneVolume: number;

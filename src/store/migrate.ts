@@ -4,9 +4,9 @@
 import type { CompetenceState } from '../content/types';
 import { lessonsFromCompetences } from '../engine/cursus';
 import { TEMPLATES } from '../content/templates';
-import { skillOf } from '../content/skills';
+import { skillArea, skillOf } from '../content/skills';
 
-export const STORE_VERSION = 7;
+export const STORE_VERSION = 8;
 
 /** identifiants d'exercices renommés */
 export const RENAMED_TEMPLATES: Record<string, string> = {
@@ -85,6 +85,20 @@ export function migrate(persisted: unknown, fromVersion: number): AnyState {
     s.competences = out;
     s.levelRuns ??= {};
     delete s.intervalStats;
+  }
+  if (fromVersion < 8) {
+    // v7 → v8 (0.27.0) : l'XP par domaine règle la difficulté de la séance. Elle n'était pas suivie : on la répartit
+    // depuis l'XP totale, au prorata des révisions faites dans chaque domaine (80 % : le reste vient des leçons et
+    // des bonus de séance). Les cartes de révision des leçons démarrent vides.
+    s.cards ??= {};
+    if (!s.xpByArea) {
+      const comps = Object.values((s.competences ?? {}) as Record<string, CompetenceState>);
+      const w: Record<string, number> = {};
+      for (const c of comps) { const a = skillArea(c.key); if (a && c.reps) w[a] = (w[a] ?? 0) + c.reps; }
+      const sum = Object.values(w).reduce((a, x) => a + x, 0);
+      const xp = Number(s.xpTotal ?? 0) * 0.8;
+      s.xpByArea = sum ? Object.fromEntries(Object.entries(w).map(([a, x]) => [a, Math.round((xp * x) / sum)])) : {};
+    }
   }
   return s;
 }

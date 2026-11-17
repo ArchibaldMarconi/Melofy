@@ -8,8 +8,10 @@ import type { RootStackParamList } from '../screens/navigation';
 import { lessonOfConcept } from '../content/deep';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import type { Outcome, PlanItem } from '../content/types';
+import type { Outcome, PlanItem, Rating } from '../content/types';
 import { templateById } from '../content/templates';
+import { cardById } from '../content/cards';
+import { FlashCard } from './FlashCard';
 import { newSeed } from '../engine/rng';
 import { PART_LABEL } from '../engine/workout';
 import { techSteps, TECH_SCALES } from '../engine/technique';
@@ -17,7 +19,7 @@ import { ExercisePlayer } from '../exercise/ExercisePlayer';
 import { useUserStore, type ResultInfo } from '../store/useUserStore';
 import { ConfirmBar } from '../components/ConfirmBar';
 import { FeedbackButton } from '../components/FeedbackButton';
-import { colors, domainColor } from '../theme';
+import { colors, domainColor, partColor } from '../theme';
 
 export interface SessionResult {
   xp: number; ok: number; done: number; precision: number; perfect: boolean; skipped: number;
@@ -47,7 +49,9 @@ export function SessionRunner({ items: initial, onEnd, where = 'séance' }: {
 
   const it = items[i];
   if (!it) return <SafeAreaView style={styles.screen} />;
-  const t = templateById(it.templateId);
+  // une carte de révision n'est pas un exercice : pas de gabarit derrière
+  const card = it.card ? cardById(it.card) : undefined;
+  const t = card ? null : templateById(it.templateId);
   const part = it.wpart;
   const prev = i > 0 ? items[i - 1].wpart : undefined;
   const instrName = instrument === 'guitare' ? 'ta guitare' : 'ton piano';
@@ -59,9 +63,9 @@ export function SessionRunner({ items: initial, onEnd, where = 'séance' }: {
     : null;
 
   // la leçon qui explique cet exercice (pour « Je n'ai pas appris ça »)
-  const lesson = lessonOfConcept(t.concepts[0]);
-  const lessonOf = (x: PlanItem) => (x.confirmLesson ? x.confirmLesson : lessonOfConcept(templateById(x.templateId).concepts[0])?.id);
-  const notLearned = lesson ? () => {
+  const lesson = t ? lessonOfConcept(t.concepts[0]) : undefined;
+  const lessonOf = (x: PlanItem) => (x.card ? cardById(x.card)?.lesson : x.confirmLesson ? x.confirmLesson : lessonOfConcept(templateById(x.templateId).concepts[0])?.id);
+  const notLearned = lesson && t ? () => {
     // sans pénalité : la leçon redevient à découvrir, ses exercices quittent la séance, et on l'ouvre tout de suite
     const ids = items.filter((x) => lessonOf(x) === lesson.id).map((x) => x.templateId);
     useUserStore.getState().notLearned(lesson.id, [...new Set([t.id, ...ids])]);
@@ -71,7 +75,21 @@ export function SessionRunner({ items: initial, onEnd, where = 'séance' }: {
     if (i + 1 < rest.length) setI(i + 1); else onEnd({ ...res.current, total: rest.length }, false);
   } : undefined;
 
+  // carte de révision notée : l'élève s'est noté lui-même ; « à revoir » casse la séance parfaite, rien n'est réinjecté
+  // (FSRS la ramène demain)
+  const onCard = (rating: Rating) => {
+    const r = res.current;
+    r.xp += useUserStore.getState().reviewCard(it.card!, rating);
+    r.done += 1;
+    setAnyDone(true);
+    r.ok += rating >= 2 ? 1 : 0;
+    r.precision += rating >= 3 ? 1 : rating === 2 ? 0.6 : 0;
+    if (rating === 1) r.perfect = false;
+    next();
+  };
+
   const onFinished = (info: ResultInfo, o: Outcome) => {
+    if (!t) return;
     const r = res.current;
     r.xp += info.xp;
     r.done += 1;
@@ -112,10 +130,10 @@ export function SessionRunner({ items: initial, onEnd, where = 'séance' }: {
       <View style={styles.topBar}>
         <Pressable onPress={() => setConfirmQuit(true)} accessibilityRole="button" accessibilityLabel="Terminer la séance" hitSlop={10}><Text style={styles.quit}>✕</Text></Pressable>
         <View style={styles.track} accessibilityLabel={`Exercice ${i + 1} sur ${items.length}`}>
-          <View style={[styles.fill, { width: `${(i / items.length) * 100}%`, backgroundColor: domainColor[t.domain] }]} />
+          <View style={[styles.fill, { width: `${(i / items.length) * 100}%`, backgroundColor: t ? domainColor[t.domain] : partColor.revision }]} />
         </View>
         <Text style={styles.count}>{i + 1}/{items.length}</Text>
-        <FeedbackButton where={`${where}, ${t.id}`} compact />
+        <FeedbackButton where={`${where}, ${t ? t.id : `carte ${it.card}`}`} compact />
       </View>
       {confirmQuit ? (
         <ConfirmBar
@@ -125,14 +143,17 @@ export function SessionRunner({ items: initial, onEnd, where = 'séance' }: {
         />
       ) : null}
       {banner ? <Text style={styles.banner}>{banner}</Text> : null}
-      <ExercisePlayer
+      {card ? <FlashCard key={`${i}-${card.id}`} card={card} instrument={instrument} onGraded={onCard} /> : null}
+      {t ? <ExercisePlayer
         key={`${i}-${it.seed}`} template={t} params={it.params} seed={it.seed} inSession
-        inputOverride={it.input ?? 'ecran'}
+        inputOverride={it.input ?? 'ecran'} level={it.level}
+        // trouver, rejouer : au micro, l'appli valide toute seule et enchaîne
+        autoValidate={it.wpart === 'mapping' || it.wpart === 'perroquet'}
         onFinished={onFinished}
         onNext={next}
         onSkip={() => { res.current.perfect = false; res.current.skipped += 1; next(); }}
         onNotLearned={notLearned}
-      />
+      /> : null}
     </SafeAreaView>
   );
 }

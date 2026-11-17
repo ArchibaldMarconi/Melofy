@@ -102,7 +102,8 @@ describe('séance', () => {
     const p: LessonProgress = { seen: DEEP_LESSONS.map((l) => l.id), done: [], confirmed: [], unlockAll: true };
     for (const seed of [1, 2, 3]) {
       const plan = buildWorkout({ templates: TEMPLATES, competences: {}, progress: p, minutes: 20, instrument: 'piano', hasInstrument: true, canSing: true, now: Date.now(), today: '2026-10-24', seed });
-      const doms = plan.items.filter((i) => i.wpart === 'revision' && i.block !== 'confirmation').map((i) => templateById(i.templateId).domain);
+      // les cartes de révision ouvrent la partie et ne sont pas des exercices : l'entrelacement porte sur les exercices
+      const doms = plan.items.filter((i) => i.wpart === 'revision' && i.block !== 'confirmation' && !i.card).map((i) => templateById(i.templateId).domain);
       for (let k = 2; k < doms.length; k++) expect(doms[k] === doms[k - 1] && doms[k] === doms[k - 2]).toBe(false);
     }
   });

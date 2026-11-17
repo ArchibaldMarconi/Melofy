@@ -110,6 +110,7 @@ export const GENERATOR_SKILL: Record<GeneratorId, SkillId> = {
   extension_quality: 'couleur_accords', build_extension: 'construire_accords',
   melodic_mode_identify: 'modes_oreille', melodic_mode_theory: 'modes_theorie',
   voice_leading_next: 'conduite_voix', guide_tone_line: 'notes_cibles', sight_read: 'lire_portee',
+  tonic_memory: 'tonique', internal_clock: 'pulsation',
 };
 
 export const skillOf = (t: Pick<ExerciseTemplate, 'generator'>): SkillId => GENERATOR_SKILL[t.generator];

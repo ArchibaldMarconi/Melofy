@@ -85,6 +85,7 @@ export function WorkoutScreen() {
       templates: TEMPLATES, competences: s.competences, progress: lessonProgressOf(s), minutes: s.settings.sessionMinutes,
       techniqueMinutes: s.settings.techniqueMinutes ?? 0, instrument: s.settings.instrument, hasInstrument: o.hasInstrument, canSing: o.canSing,
       now, today: dayKey(), seed: hash(dayKey()), avgTimeS: s.avgTimeS, techProgress: s.techProgress,
+      xpByArea: s.xpByArea, cards: s.cards,
     });
   };
   const isPlan = mode === 'plan';
@@ -295,9 +296,15 @@ const PlanDetail = React.memo(function PlanDetail({ items, instrument, t }: { it
     const tp = templateById(x.templateId);
     return x.tech ? x.tech.label : x.confirmLesson ? `Validation · ${deepLessonById(x.confirmLesson)?.title}` : displayTitle(tp, x.params, instrument);
   };
+  // les cartes de révision tiennent en une ligne : leur nombre, pas une ligne par carte
+  const labelsOf = (p: WorkoutPart) => {
+    const xs = of(p);
+    const n = xs.filter((x) => x.card).length;
+    return [...(n ? [`${n} carte${n > 1 ? 's' : ''} de tes leçons à te rappeler`] : []), ...xs.filter((x) => !x.card).map(titleOf)];
+  };
   const rows: PlanRowData[] = parts.flatMap((p) => [
     { key: p, part: p, head: true, label: '', last: false },
-    ...of(p).map((x, j, all) => ({ key: `${p}-${j}`, part: p, head: false, label: titleOf(x), last: j === all.length - 1 })),
+    ...labelsOf(p).map((label, j, all) => ({ key: `${p}-${j}`, part: p, head: false, label, last: j === all.length - 1 })),
   ]);
   const card = useAnimatedStyle(() => ({
     opacity: interpolate(t.get(), [0, 0.15], [0, 1], Extrapolation.CLAMP),

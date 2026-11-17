@@ -17,7 +17,7 @@ import { audio } from '../audio/RNAudioEngine';
 import { soundGroup } from '../audio/soundGroup';
 import { DEFAULT_GATE, useMic } from '../audio/useMic';
 import { centsToTarget, PitchMeter } from '../components/PitchMeter';
-import { degreeItemsFromNotes, degreeToMidi, midiDegreeLabel, pcName, referenceEvents, REFERENCE_TEMPO } from '../engine/music';
+import { degreeItemsFromNotes, degreeToMidi, midiDegreeLabel, mod12, pcName, referenceEvents, REFERENCE_TEMPO } from '../engine/music';
 import { usePop, useShake } from '../components/Celebration';
 import { scoreAnswer, scoreTranscription } from '../engine/scoring';
 import { HELPS, XP } from '../engine/xp';
@@ -58,16 +58,20 @@ export interface PlayerProps {
   inputOverride?: 'ecran' | 'micro';
   /** « Je n'ai pas appris ça » : voir la leçon avant d'être évalué (élève mal placé) ; absent = pas de bouton */
   onNotLearned?: () => void;
+  /** niveau imposé (séance : tiré de l'XP du domaine) ; absent = l'escalier propre à l'exercice */
+  level?: number;
+  /** au micro, l'appli valide toute seule : dès que la réponse est juste (trouver), ou complète (rejouer) */
+  autoValidate?: boolean;
 }
 
 
-export function ExercisePlayer({ template: t, params, seed, inSession, onFinished, onNext, onSkip, placement, inputOverride, onNotLearned }: PlayerProps) {
+export function ExercisePlayer({ template: t, params, seed, inSession, onFinished, onNext, onSkip, placement, inputOverride, onNotLearned, level: forcedLevel, autoValidate = false }: PlayerProps) {
   const settings = useUserStore((s) => s.settings);
   const recordResult = useUserStore((s) => s.recordResult);
   const color = domainColor[t.domain];
   const instrument = settings.instrument;
   // niveau de difficulté adaptative figé au début de l'exercice
-  const [level] = useState(() => useUserStore.getState().levels?.[t.id] ?? 0);
+  const [level] = useState(() => forcedLevel ?? useUserStore.getState().levels?.[t.id] ?? 0);
   const v: Variant = useMemo(() => generate(t, params, seed, { tuning: getTuning(), instrument, level }), [t, params, seed, instrument, level]);
 
   const inputOptions = useMemo(() => availableInputs(t, v, instrument), [t, v, instrument]);
@@ -196,6 +200,35 @@ export function ExercisePlayer({ template: t, params, seed, inSession, onFinishe
 
   // ---------- écoute et capture ----------
   const resetAnswers = () => { setNotes([]); setTaps([]); setSelected([]); setDegrees([]); setQuizIds([]); setStaffNotes([]); setFigs([]); };
+  /** accord au micro : joué note par note ; chaque note prend l'octave de la note attendue de même nom (le micro, ou la
+   *  guitare qui sonne une octave sous la portée, ne doivent pas faire rater un accord juste) */
+  const snapToSet = (ms: number[]) => {
+    const want = v.expected.kind === 'set' ? v.expected.midis : [];
+    return [...new Set(ms.map((m) => { const k = Math.round(m); return want.find((w) => mod12(w) === mod12(k)) ?? k; }))];
+  };
+
+  // validation automatique au micro (séance : trouver, rejouer). Une réponse juste part toute seule, dès la dernière
+  // note entendue ; on peut se reprendre : seules les dernières notes comptent. Rejouer : la phrase complète part aussi
+  // quand elle est fausse ; trouver : seulement après quelques notes de trop, pour montrer ce qui n'allait pas.
+  useEffect(() => {
+    if (!autoValidate || phase !== 'SAISIE' || input !== 'micro' || transcribing || v.simultaneous || v.answerUI === 'sing' || !notes.length) return;
+    const e = v.expected;
+    const ok = (a: Answer) => scoreAnswer(t, { ...v, tempo: v.tempo * rate }, a, settings.latencyMs).success;
+    if (e.kind === 'sequence') {
+      const n = e.notes.length;
+      if (notes.length < n) return;
+      const tail: Answer = { kind: 'notes', notes: notes.slice(-n) };
+      if (ok(tail)) { submitRef.current(tail); return; }
+      const echo = t.mechanic === 'perroquet' || t.mechanic === 'repiquer';
+      if (echo || notes.length >= n + 2) submitRef.current();
+    } else if (e.kind === 'set') {
+      for (let k = e.midis.length; k <= notes.length; k++) {
+        const a: Answer = { kind: 'set', midis: snapToSet(notes.slice(-k).map((x) => x.midi)) };
+        if (ok(a)) { submitRef.current(a); return; }
+      }
+      if (notes.length >= e.midis.length + 3) submitRef.current();
+    }
+  }, [notes]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // accompagnement (grille I-IV-V…) joué en boucle pendant la saisie : accords sur les temps 1 et 3
   const backingRef = useRef<{ stop: () => void } | null>(null);
@@ -271,9 +304,10 @@ export function ExercisePlayer({ template: t, params, seed, inSession, onFinishe
     if (v.simultaneous) {
       const tempo = v.tempo * rate;
       const beatMs = 60000 / tempo;
-      const captureBeats = Math.ceil(v.captureMs / beatMs);
+      const captureBeats = v.expected.kind === 'clock' ? v.expected.beats : Math.ceil(v.captureMs / beatMs);
       const clickBeats = v.countInBeats + (v.clickDuringCapture ? captureBeats : 0);
-      const pb = clickBeats > 0 ? sounds.clicks(clickBeats, tempo, undefined, v.perBar ?? 4) : null;
+      const silent: [number, number] | undefined = v.clickSilent ? [v.clickSilent[0] + v.countInBeats, v.clickSilent[1] + v.countInBeats] : undefined;
+      const pb = clickBeats > 0 ? sounds.clicks(clickBeats, tempo, undefined, v.perBar ?? 4, silent) : null;
       const zero = (pb ? pb.startMs : audio.now() + 60) + v.countInBeats * beatMs;
       if (v.stimulus.length) sounds.play(v.stimulus, { tempo: v.tempo, rate, instrument, delayMs: 60 + v.countInBeats * beatMs });
       // l'instrument (ou le pad) est affiché dès le décompte : on se place et on frappe le 1er temps pile
@@ -305,7 +339,7 @@ export function ExercisePlayer({ template: t, params, seed, inSession, onFinishe
     switch (v.answerUI) {
       case 'quiz': return { kind: 'quiz', ids: quizIds };
       case 'tap': return { kind: 'taps', tMs: taps };
-      case 'select': return { kind: 'set', midis: selected };
+      case 'select': return { kind: 'set', midis: inputRef.current === 'micro' ? snapToSet(notes.map((n) => n.midi)) : selected };
       case 'degrees': return { kind: 'degrees', items: degrees };
       case 'free': return { kind: 'free', notes };
       case 'staff': return { kind: 'notes', notes: [...(v.staffGiven ?? []), ...staffNotes].map((m, i) => ({ midi: m, tMs: i * 500 })) };
@@ -410,6 +444,8 @@ export function ExercisePlayer({ template: t, params, seed, inSession, onFinishe
     if (e.kind === 'figures') { replay(); return; }
     if (e.kind === 'sequence') sounds.play(e.notes, { tempo: v.tempo * 0.8, instrument });
     else if (e.kind === 'rhythm') sounds.play(e.onsetsBeats.map((b) => ({ midi: 84, start: b, dur: 0.25 })), { tempo: v.tempo, instrument: 'bloc' });
+    // horloge interne : toute la pulsation, clic compris pendant le silence, pour entendre le tempo à tenir
+    else if (e.kind === 'clock') sounds.clicks(e.beats, v.tempo * rate, undefined, v.perBar ?? 4);
     else if (e.kind === 'set') sounds.play(e.midis.map((m, i) => ({ midi: m, start: i * 0.5, dur: 1 })), { tempo: 80, instrument });
     else if (e.kind === 'transcribe') sounds.play(e.items.map((d, i) => ({ midi: degreeToMidi(v.tonic, d.degree, d.acc), start: i, dur: 1 })), { tempo: 80, instrument });
     else if (e.kind === 'quiz') {
@@ -531,7 +567,7 @@ export function ExercisePlayer({ template: t, params, seed, inSession, onFinishe
     );
   }
 
-  const how = howToAnswer(t, v, input, instrument, keyLabels);
+  const how = howToAnswer(t, v, input, instrument, keyLabels, autoValidate);
   // guitare : la fondamentale n'est marquée qu'à un seul endroit (la case la plus basse), pas sur toutes les cordes
   const rootMark = v.markRoot !== undefined && instrument === 'guitare' ? (() => {
     const open = [40, 45, 50, 55, 59, 64];
@@ -550,7 +586,7 @@ export function ExercisePlayer({ template: t, params, seed, inSession, onFinishe
   // portée en direct (retour bêta) : les notes jouées s'écrivent en clé de sol, au piano comme à la guitare
   const showLiveStaff = !unified && !v.guide && !(tabReading && t.generator === 'play_staff_notes') && settings.liveStaff !== false && (phase === 'SAISIE' || phase === 'FEEDBACK') && !transcribing
     && ['clavier', 'manche', 'micro'].includes(input) && ['sequence', 'select', 'free'].includes(v.answerUI);
-  const liveMidis = v.answerUI === 'select' ? selected : notes.map((n) => n.midi);
+  const liveMidis = v.answerUI === 'select' && input !== 'micro' ? selected : notes.map((n) => n.midi);
   const showInstrument = (v.answerUI === 'sequence' || v.answerUI === 'select' || v.answerUI === 'free' || (v.answerUI === 'sing' && fallback)) && input !== 'micro';
   const expectedLabels = labelsOfExpected(v);
   const resultMidis = phase === 'RESULTAT' && !transcribing && ['sequence', 'select'].includes(v.answerUI)

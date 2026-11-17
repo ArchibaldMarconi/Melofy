@@ -97,8 +97,8 @@ export class WebAudioEngine implements AudioEngine {
     try { this.start(this.buffer(this.mixer.renderNote(midi, instrument))); } catch { /* son indisponible */ }
   }
 
-  clicks(beats: number, tempo: number, delayMs = 60, perBar = 4): Playback {
-    const { data, totalMs } = this.mixer.renderClickTrack(beats, tempo, perBar);
+  clicks(beats: number, tempo: number, delayMs = 60, perBar = 4, silent?: [number, number]): Playback {
+    const { data, totalMs } = this.mixer.renderClickTrack(beats, tempo, perBar, silent);
     return this.schedule(data, delayMs, totalMs);
   }
 

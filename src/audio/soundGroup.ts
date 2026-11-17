@@ -8,7 +8,7 @@ import { audio } from './RNAudioEngine';
 
 export interface SoundGroup {
   play(events: NoteEvent[], o: PlayOptions): Playback;
-  clicks(beats: number, tempo: number, delayMs?: number, perBar?: number): Playback;
+  clicks(beats: number, tempo: number, delayMs?: number, perBar?: number, silent?: [number, number]): Playback;
   /** coupe tout ce qui joue dans le groupe ; les suites en attente ne reprendront pas */
   stop(): void;
   /** coupe et commence une nouvelle suite de sons ; renvoie son jeton */
@@ -23,7 +23,7 @@ export function soundGroup(): SoundGroup {
   const keep = (p: Playback) => { playing.push(p); p.done.then(() => { playing = playing.filter((x) => x !== p); }); return p; };
   return {
     play: (events, o) => keep(audio.play(events, o)),
-    clicks: (beats, tempo, delayMs, perBar) => keep(audio.clicks(beats, tempo, delayMs, perBar)),
+    clicks: (beats, tempo, delayMs, perBar, silent) => keep(audio.clicks(beats, tempo, delayMs, perBar, silent)),
     stop() {
       token++;
       const list = playing;

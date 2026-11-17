@@ -223,4 +223,7 @@ export const CONSIGNES: Record<string, Consigne> = {
   'TE-6-03': { lecons: ['conduite_voix'], faire: 'L\'accompagnement joue ii – V – I. Joue une note-guide par accord, au 1er temps : la ligne descend doucement.' },
   'TE-2-16': { lecons: ['lecture_a_vue', 'lire_portee'], faire: 'Des notes et leur rythme sont écrits. Après le décompte, joue-les en rythme avec le clic, sans t\'arrêter.' },
   'RP-4-01': { lecons: ['transcrire', 'memoire'], faire: 'Une phrase plus longue est jouée sur ii – V – I. Rejoue-la, puis écris-la en degrés avec la durée de chaque note.' },
+  // ---------- Séance 0.27.0 ----------
+  'OR-2-20': { lecons: ['tonique', 'memoire'], faire: 'La tonique (la note « 1 ») ne sonne qu\'une seule fois, au début : garde-la en tête. Puis des notes s\'enchaînent, sans qu\'on te la rejoue : pour chacune, dis où elle se situe par rapport à la tonique (son degré, puis son intervalle). Réécouter rejoue la note, jamais la tonique.' },
+  'RY-1-11': { lecons: ['pulsation', 'jouer_temps'], faire: 'Après le décompte, tape chaque temps avec le clic. Puis le clic se tait quelques mesures : continue à taper au même tempo, en comptant dans ta tête. Quand il revient, ta frappe doit tomber dessus : c\'est ton horloge interne.' },
 };

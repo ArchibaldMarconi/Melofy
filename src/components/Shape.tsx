@@ -1,6 +1,7 @@
 // Formes, comme les têtes de notes en notation « shape notes » : une par partie de la séance, et une par famille
 // d'entraînement dans Jouer. La forme guide l'œil ; la couleur (une nuance du violet principal) ne fait que l'accompagner.
-// Même geste, même forme : entendre = triangle, trouver sur l'instrument = losange, s'échauffer = rond, créer = étoile.
+// Même geste, même forme : entendre = triangle, le rythme = capsule (une durée), trouver sur l'instrument = losange,
+// s'échauffer = rond, créer = étoile.
 import React from 'react';
 import { View } from 'react-native';
 import Svg, { Circle, Path, Rect } from 'react-native-svg';
@@ -10,7 +11,7 @@ import { partColor } from '../theme';
 export type ShapeName = 'rond' | 'carre' | 'triangle' | 'losange' | 'hexagone' | 'etoile' | 'capsule' | 'pentagone';
 
 export const PART_SHAPE: Record<WorkoutPart, ShapeName> = {
-  technique: 'rond', revision: 'carre', oreille: 'triangle', mapping: 'losange', perroquet: 'hexagone', creer: 'etoile',
+  technique: 'rond', revision: 'carre', oreille: 'triangle', rythme: 'capsule', mapping: 'losange', perroquet: 'hexagone', creer: 'etoile',
 };
 
 /** familles de l'entraînement libre et guidé (onglet Jouer) */
@@ -20,7 +21,7 @@ export const FAMILY: Record<Family, { shape: ShapeName; color: string }> = {
   instrument: { shape: 'losange', color: partColor.mapping },
   technique: { shape: 'rond', color: partColor.technique },
   // la capsule : une durée, comme une note tenue
-  rythme: { shape: 'capsule', color: partColor.revision },
+  rythme: { shape: 'capsule', color: partColor.rythme },
   theorie: { shape: 'pentagone', color: partColor.perroquet },
   impro: { shape: 'etoile', color: partColor.creer },
 };

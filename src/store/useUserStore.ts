@@ -4,11 +4,11 @@ import { createJSONStorage, persist, type StateStorage } from 'zustand/middlewar
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import type { CompetenceState, DegreeItem, Domain, ExerciseTemplate, InputMode, Instrument, Outcome, Rating } from '../content/types';
 import { BADGES, type BadgeState } from '../content/badges';
-import { isMastered, review } from '../engine/fsrs';
+import { isMastered, newCompetence, review } from '../engine/fsrs';
 import { computeRating, computeXp, XP } from '../engine/xp';
 import { maxDifficulty, maxLevel, staircase } from '../engine/difficulty';
 import { cardKeyOf, newSkillCard } from '../engine/srs';
-import type { SkillId } from '../content/skills';
+import { areaOf, type SkillId } from '../content/skills';
 import { TEMPLATES } from '../content/templates';
 import { PAYWALL_ENABLED } from '../config';
 import { migrate, STORE_VERSION } from './migrate';
@@ -62,6 +62,12 @@ interface UserState {
   levelRuns: Record<string, number>;
   /** temps moyen réellement passé par exercice (s), pour composer des séances à la bonne durée */
   avgTimeS: Record<string, number>;
+  /** XP gagnée par domaine (oreille, rythme, sur l'instrument, lecture) : elle règle la difficulté de la séance */
+  xpByArea: Record<string, number>;
+  /** cartes de révision des leçons (une par « à retenir »), en répétition espacée FSRS */
+  cards: Record<string, CompetenceState>;
+  /** note d'une carte de révision : 1 à revoir, 2 difficile, 3 bien, 4 facile */
+  reviewCard: (id: string, rating: Rating) => number;
   /** XP de la pratique libre (onglet Pratique) : une journée de pratique compte dans la semaine */
   addPracticeXp: (xp: number) => void;
   seenConcepts: string[];
@@ -126,7 +132,7 @@ interface UserState {
 
 const initial = {
   xpTotal: 0, xpByDay: {}, streak: 0, bestStreak: 0, freezes: 0, lastSessionDay: null, sessionsDone: 0, perfectSessions: 0,
-  premium: false, competences: {}, levels: {}, levelRuns: {}, avgTimeS: {}, seenConcepts: [], seenPoints: [], validatedPoints: [], deepLessonsDone: [], deepLessonsSeen: [], deepLessonsDoneDay: {}, deepLessonsConfirmed: [], practiceDays: {}, techProgress: {}, seenTemplates: [], badges: [], bossDone: [], mechanicsDone: [], carnet: [],
+  premium: false, competences: {}, levels: {}, levelRuns: {}, avgTimeS: {}, xpByArea: {}, cards: {}, seenConcepts: [], seenPoints: [], validatedPoints: [], deepLessonsDone: [], deepLessonsSeen: [], deepLessonsDoneDay: {}, deepLessonsConfirmed: [], practiceDays: {}, techProgress: {}, seenTemplates: [], badges: [], bossDone: [], mechanicsDone: [], carnet: [],
   settings: { instrument: 'piano' as Instrument, inputPref: 'clavier' as InputMode, sessionMinutes: 10, latencyMs: 0, showNoteNames: false, unlockAll: false },
   inSessionStreak: 0,
   onboarded: false,
@@ -188,7 +194,9 @@ export const useUserStore = create<UserState>()(
         const pd = s.practiceDays ?? {};
         const practiceDays = o.success ? { ...pd, [t.id]: [...new Set([...(pd[t.id] ?? []), today])].slice(-6) } : pd;
 
+        const area = areaOf(t);
         set({
+          xpByArea: { ...(s.xpByArea ?? {}), [area]: ((s.xpByArea ?? {})[area] ?? 0) + xp },
           practiceDays,
           validatedPoints,
           avgTimeS,
@@ -232,6 +240,16 @@ export const useUserStore = create<UserState>()(
         return newBadges;
       },
 
+      reviewCard: (id, rating) => {
+        const s = get();
+        const now = Date.now();
+        const prev = (s.cards ?? {})[id] ?? { ...newCompetence(id, 'theorie'), key: id };
+        // se rappeler une notion rapporte peu : c'est la pratique qui fait monter les domaines
+        const xp = rating >= 3 ? 3 : 1;
+        const today = dayKey(now);
+        set({ cards: { ...(s.cards ?? {}), [id]: review(prev, rating, now) }, xpTotal: s.xpTotal + xp, xpByDay: { ...s.xpByDay, [today]: (s.xpByDay[today] ?? 0) + xp } });
+        return xp;
+      },
       markTemplateSeen: (id) => { const s = get().seenTemplates ?? []; if (!s.includes(id)) set({ seenTemplates: [...s, id] }); },
       markPointSeen: (id) => { const s = get().seenPoints ?? []; if (!s.includes(id)) set({ seenPoints: [...s, id] }); },
       setSettings: (p) => set({ settings: { ...get().settings, ...p } }),

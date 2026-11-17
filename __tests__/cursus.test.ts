@@ -11,6 +11,7 @@ import { mergeStates } from '../src/store/mergeState';
 import { newCompetence, review } from '../src/engine/fsrs';
 import { mulberry32 } from '../src/engine/rng';
 import { generate } from '../src/engine/generators';
+import { cardById } from '../src/content/cards';
 
 const NOW = Date.parse('2026-10-12T10:00:00Z');
 const TODAY = '2026-10-12';
@@ -121,7 +122,7 @@ describe('déblocage par leçons', () => {
   });
 });
 
-describe('workout en 5 parties', () => {
+describe('séance en blocs : révision, entendre, rythme, trouver, rejouer', () => {
   test('aucune leçon vue : le workout demande de commencer par une leçon', () => {
     expect(wk(prog([])).needsLesson).toBe(true);
   });
@@ -144,6 +145,8 @@ describe('workout en 5 parties', () => {
       const p = prog(seen, seen.filter(() => r() < 0.5));
       const plan = wk(p, { seed: k, canSing: r() < 0.5, hasInstrument: r() < 0.5, instrument: r() < 0.5 ? 'guitare' : 'piano', minutes: [5, 10, 15, 20][k % 4], techniqueMinutes: r() < 0.5 ? 5 : 0 });
       for (const x of plan.items) {
+        // carte de révision : un « à retenir » d'une leçon vue
+        if (x.card) { expect(seen).toContain(cardById(x.card)!.lesson); continue; }
         const t = templateById(x.templateId);
         // partie 1 : un exercice ouvert, ou un exercice de pratique / validation d'une leçon vue (choisi pour elle)
         const ofSeenLesson = DEEP_LESSONS.some((l) => seen.includes(l.id) && [...l.practice, l.validation, ...(l.guitarValidation ? [l.guitarValidation] : [])].some((y) => y.templateId === x.templateId));
@@ -159,8 +162,9 @@ describe('workout en 5 parties', () => {
     for (let s = 0; s < 20; s++) {
       const plan = wk(prog(all, all), { seed: s, canSing: false, hasInstrument: false, techniqueMinutes: 10 });
       for (const x of plan.items) {
-        expect(templateById(x.templateId).mechanic).not.toBe('chanter');
         expect(x.input).toBe('ecran');
+        if (x.card) continue;
+        expect(templateById(x.templateId).mechanic).not.toBe('chanter');
         expect(x.templateId).not.toBe('TQ-1-03'); // mains ensemble : seulement au vrai piano
       }
     }
@@ -168,7 +172,7 @@ describe('workout en 5 parties', () => {
     for (const x of withInstr.items.filter((y) => y.wpart === 'mapping' || y.wpart === 'perroquet')) expect(x.input).toBe(templateById(x.templateId).inputs.includes('micro') ? 'micro' : 'ecran');
     expect(withInstr.items.some((x) => x.input === 'micro')).toBe(true);
   });
-  test('les parts de temps suivent 40 / 20 / 15 / 25 % (à 30 % près) et la durée totale est tenue', () => {
+  test('les parts de temps suivent 25 / 25 / 15 / 15 / 20 % et la durée totale est tenue', () => {
     const all = DEEP_LESSONS.slice(0, 11).map((l) => l.id);
     for (const minutes of [10, 15, 20]) {
       const plan = wk(prog(all, all), { minutes, seed: minutes });
@@ -177,7 +181,7 @@ describe('workout en 5 parties', () => {
       const total = minutes * 60;
       expect(plan.estimatedS).toBeGreaterThan(total * 0.75);
       expect(plan.estimatedS).toBeLessThan(total * 1.35);
-      for (const [part, share] of [['revision', 0.4], ['oreille', 0.2], ['mapping', 0.15], ['perroquet', 0.25]] as const) {
+      for (const [part, share] of [['revision', 0.25], ['oreille', 0.25], ['rythme', 0.15], ['mapping', 0.15], ['perroquet', 0.2]] as const) {
         expect(t(part)).toBeGreaterThan(total * share * 0.5);
         expect(t(part)).toBeLessThan(total * share * 1.7);
       }

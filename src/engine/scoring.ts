@@ -153,6 +153,34 @@ export function scoreRhythm(onsetsBeats: number[], taps: number[], o: { tempo: n
   return { precision: rhythm, rhythm, errors, wrongIndexes: wrong };
 }
 
+/**
+ * Horloge interne : seuls comptent les temps tapés pendant le silence et le temps où le clic revient (taper avec le clic
+ * qu'on entend est facile). L'écart au retour du clic dit si le tempo a tenu : c'est le verdict qu'on montre en premier.
+ */
+export function scoreClock(e: { beats: number; silentFrom: number; silentTo: number }, taps: number[], o: { tempo: number; tolMs: number; latencyMs?: number }): Omit<ScoreResult, 'success'> & { driftMs: number | null } {
+  const beatMs = 60000 / o.tempo;
+  const t = taps.map((x) => x - (o.latencyMs ?? 0));
+  // le silence pardonne un peu plus qu'avec le clic : on n'a plus rien pour se recaler
+  const tol = Math.min(o.tolMs * 1.5, beatMs * 0.3);
+  const want = Array.from({ length: e.silentTo - e.silentFrom + 1 }, (_, i) => e.silentFrom + i);
+  const inWindow = t.filter((x) => x > (e.silentFrom - 0.5) * beatMs && x < (e.silentTo + 0.5) * beatMs);
+  const r = scoreRhythm(want, inWindow, { tempo: o.tempo, tolMs: tol, absolute: true });
+  const back = e.silentTo * beatMs;
+  // la frappe de l'élève pour le retour du clic : sa k-ième après que le clic s'est tu (en comptant ses frappes, pas en
+  // cherchant la plus proche : parti d'un demi-temps ou plus, la plus proche serait celle d'à côté)
+  const own = t.filter((x) => x >= (e.silentFrom - 0.5) * beatMs).sort((a, b) => a - b)[e.silentTo - e.silentFrom];
+  const driftMs = own === undefined || Math.abs(own - back) > 2 * beatMs ? null : Math.round(own - back);
+  const drift = driftMs === null ? 0 : Math.abs(driftMs) <= tol ? 1 : Math.max(0, 1 - (Math.abs(driftMs) - tol) / (beatMs / 2));
+  const missed = want.length - 1 - r.wrongIndexes.filter((i) => i < want.length - 1).length;
+  const errors: ErrorItem[] = [];
+  if (driftMs === null) errors.push({ type: 'note_manquante', message: 'Pas de frappe au retour du clic : continue de taper jusqu\'à ce qu\'il revienne.' });
+  else if (Math.abs(driftMs) > tol) errors.push({ type: driftMs < 0 ? 'en_avance' : 'en_retard', message: `Au retour du clic, tu étais ${driftMs < 0 ? 'en avance' : 'en retard'} de ${Math.abs(driftMs)} ms : ${driftMs < 0 ? 'tu as pressé' : 'tu as ralenti'} pendant le silence.` });
+  if (missed < want.length - 1) errors.push({ type: 'note_manquante', message: `${missed} temps sur ${want.length - 1} en place pendant le silence.` });
+  const extras = r.errors.find((x) => x.type === 'note_en_trop');
+  if (extras) errors.push(extras);
+  return { precision: 0.6 * (r.precision) + 0.4 * drift, rhythm: r.precision, errors, wrongIndexes: r.wrongIndexes.map((i) => e.silentFrom + i), driftMs };
+}
+
 export function scoreSet(exp: number[], got: number[], octaveAgnostic: boolean): Omit<ScoreResult, 'success'> {
   const norm = (m: number) => (octaveAgnostic ? mod12(m) : Math.round(m));
   const E = new Set(exp.map(norm));
@@ -259,6 +287,9 @@ export function scoreAnswer(t: ExerciseTemplate, v: Variant, a: Answer, latencyM
     }
   } else if (e.kind === 'rhythm' && a.kind === 'taps') {
     r = scoreRhythm(e.onsetsBeats, a.tMs, { tempo: v.tempo, tolMs: tol.ms, absolute: e.absolute, latencyMs });
+  } else if (e.kind === 'clock' && a.kind === 'taps') {
+    const { driftMs: _drift, ...c } = scoreClock(e, a.tMs, { tempo: v.tempo, tolMs: tol.ms, latencyMs });
+    r = c;
   } else if (e.kind === 'set' && a.kind === 'set') {
     r = scoreSet(e.midis, a.midis, e.octaveAgnostic);
     if (!e.octaveAgnostic && v.markRoot === undefined && r.precision < 1 && a.midis.length) {

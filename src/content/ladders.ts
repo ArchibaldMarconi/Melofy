@@ -1,9 +1,10 @@
-// Échelles de niveau des parties 2 à 4 du workout (0.20.0) : ce que propose chaque partie après chaque leçon vue.
-// La ligne de la leçon la plus avancée donne le travail du jour ; les lignes d'avant reviennent en révision.
-// Une ligne n'entre dans le workout que si sa leçon a été vue (l'explication avant la pratique).
+// Les lignes des blocs de la séance (entendre, rythme, trouver, rejouer) : ce que chaque bloc peut proposer après
+// chaque leçon vue. Une ligne n'entre dans la séance que si sa leçon a été vue (l'explication avant la pratique).
+// La séance en tire chaque jour plusieurs « angles » du domaine (une compétence par angle : intervalles, accords,
+// grilles, tonique gardée en tête…), à des niveaux réglés par l'XP du domaine (voir engine/workout).
 import type { Params } from './types';
 
-export type LadderPart = 'oreille' | 'mapping' | 'perroquet';
+export type LadderPart = 'oreille' | 'rythme' | 'mapping' | 'perroquet';
 export interface LadderEntry { lesson: string; templateId: string; params?: Params }
 
 export const LADDERS: Record<LadderPart, LadderEntry[]> = {
@@ -11,27 +12,31 @@ export const LADDERS: Record<LadderPart, LadderEntry[]> = {
   oreille: [
     { lesson: 'fondations', templateId: 'OR-1-01', params: { questions: 5 } }, // plus aigu ou plus grave ?
     { lesson: 'fondations', templateId: 'OR-1-15', params: { questions: 5 } }, // ton ou demi-ton ?
-    { lesson: 'mesure', templateId: 'RY-1-07', params: { questions: 4 } }, // binaire ou ternaire ?
-    { lesson: 'mesure', templateId: 'RY-1-10', params: { questions: 4, mesures_possibles: [2, 3, 4] } }, // combien de temps par mesure ?
     { lesson: 'gamme_majeure', templateId: 'OR-1-16', params: { questions: 4 } }, // la gamme est-elle juste ?
     { lesson: 'degres', templateId: 'OR-2-01', params: { degres: [1, 2, 3], questions: 5 } }, // quel degré après la cadence
     { lesson: 'degres', templateId: 'OR-1-17', params: { questions: 5 } }, // stable ou instable ?
     { lesson: 'degres', templateId: 'OR-2-01', params: { degres: [1, 2, 3, 4, 5], questions: 5 } },
+    // travail de la tonalité : la tonique ne sonne qu'une fois, puis on situe chaque note par rapport à elle
+    { lesson: 'degres', templateId: 'OR-2-20', params: { noms: 'degres' } },
+    { lesson: 'accords', templateId: 'OR-2-07', params: { questions: 5 } }, // majeur ou mineur ?
     { lesson: 'accords', templateId: 'OR-2-08', params: { questions: 5 } }, // I, IV ou V, la tonique d'abord
+    { lesson: 'accords', templateId: 'OR-2-09' }, // quand l'accord change
     { lesson: 'armure', templateId: 'OR-2-16', params: { questions: 4 } }, // la mélodie respecte-t-elle l'armure ?
     { lesson: 'pentatonique', templateId: 'OR-2-10', params: { questions: 4 } }, // penta ou pas ?
     { lesson: 'pentatonique', templateId: 'OR-2-03', params: { degres: [1, 2, 3, 5, 6], questions: 5 } },
     { lesson: 'intervalles', templateId: 'OR-3-05', params: { questions: 5 } },
     { lesson: 'intervalles', templateId: 'OR-3-06', params: { questions: 5 } },
+    { lesson: 'intervalles', templateId: 'OR-3-07', params: { questions: 5 } }, // harmoniques : les deux notes ensemble
+    { lesson: 'intervalles', templateId: 'OR-2-20', params: { noms: 'intervalles' } }, // tonique en mémoire, en intervalles
     { lesson: 'mineurs', templateId: 'OR-3-01', params: { questions: 5 } },
     { lesson: 'mineurs', templateId: 'OR-3-02' },
     { lesson: 'mineurs', templateId: 'OR-3-13', params: { questions: 4 } }, // naturel, harmonique ou mélodique ?
     { lesson: 'accords_gamme', templateId: 'OR-2-08', params: { accords: [1, 4, 5, 6], questions: 5 } }, // + vi
     { lesson: 'accords_gamme', templateId: 'OR-3-11' }, // dictée de grille
+    { lesson: 'accords_gamme', templateId: 'OR-3-09' }, // couleur de la triade
     { lesson: 'quintes', templateId: 'OR-4-02' },
     { lesson: 'ii_v_i', templateId: 'OR-4-01', params: { questions: 5, qualites: ['maj7', 'dom7', 'm7'] } }, // couleur des 7e
     { lesson: 'ii_v_i', templateId: 'OR-4-03' },
-    { lesson: 'swing', templateId: 'OR-4-04', params: { questions: 4 } },
     { lesson: 'modes', templateId: 'OR-5-01', params: { modes: ['ionien', 'eolien'] } },
     { lesson: 'mode_dorien', templateId: 'OR-5-01', params: { modes: ['eolien', 'dorien'] } },
     { lesson: 'mode_mixolydien', templateId: 'OR-5-01', params: { modes: ['ionien', 'mixolydien', 'dorien'] } },
@@ -39,10 +44,29 @@ export const LADDERS: Record<LadderPart, LadderEntry[]> = {
     { lesson: 'mode_phrygien', templateId: 'OR-5-01', params: { modes: ['eolien', 'dorien', 'phrygien'] } },
     { lesson: 'emprunts', templateId: 'OR-5-03' },
     { lesson: 'emprunts', templateId: 'OR-5-05' },
-    { lesson: 'impaires', templateId: 'RY-5-03', params: { questions: 4 } },
     { lesson: 'dominantes_secondaires', templateId: 'OR-6-01', params: { questions: 4 } },
     { lesson: 'extensions', templateId: 'OR-6-02', params: { questions: 4 } },
     { lesson: 'modes_melodique', templateId: 'OR-6-03', params: { questions: 4 } },
+  ],
+  // ---------- Rythme : dictée, horloge interne, pulsation, lecture, perroquet rythmique ----------
+  rythme: [
+    { lesson: 'mesure', templateId: 'RY-1-11' }, // horloge interne : le clic se tait, on garde le tempo
+    { lesson: 'mesure', templateId: 'RY-1-05' }, // dictée rythmique
+    { lesson: 'mesure', templateId: 'RY-1-05', params: { figures: ['noire', 'croches', 'blanche', 'soupir'] } }, // dictée avec croches
+    { lesson: 'mesure', templateId: 'RY-1-01' }, // taper la pulsation d'un morceau
+    { lesson: 'mesure', templateId: 'RY-1-04' }, // perroquet rythmique
+    { lesson: 'mesure', templateId: 'RY-1-03' }, // lire un rythme
+    { lesson: 'mesure', templateId: 'RY-1-07', params: { questions: 4 } }, // binaire ou ternaire ?
+    { lesson: 'mesure', templateId: 'RY-1-10', params: { questions: 4, mesures_possibles: [2, 3, 4] } }, // combien de temps par mesure ?
+    { lesson: 'syncopes', templateId: 'RY-3-03' }, // dictée : syncopes
+    { lesson: 'syncopes', templateId: 'RY-3-02' }, // perroquet : syncopes
+    { lesson: 'syncopes', templateId: 'RY-3-01' }, // lire : syncopes
+    { lesson: 'swing', templateId: 'OR-4-04', params: { questions: 4 } }, // droit ou swing ?
+    { lesson: 'swing', templateId: 'RY-4-02' }, // perroquet : triolets
+    { lesson: 'swing', templateId: 'RY-4-01' }, // lire : triolets
+    { lesson: 'impaires', templateId: 'RY-5-03', params: { questions: 4 } }, // combien de temps ?
+    { lesson: 'impaires', templateId: 'RY-5-02' }, // perroquet en 5
+    { lesson: 'impaires', templateId: 'RY-5-01' }, // lire en 5 et en 7
   ],
   // ---------- 3. Mapping : l'appli affiche, tu joues ----------
   mapping: [
@@ -79,7 +103,6 @@ export const LADDERS: Record<LadderPart, LadderEntry[]> = {
   perroquet: [
     { lesson: 'fondations', templateId: 'IM-1-04', params: { degres: [1, 2, 3], nb_notes: 2, conjoint: true } }, // 2 notes
     { lesson: 'degres', templateId: 'IM-1-01', params: { degres: [1, 2, 3], nb_notes: 2, conjoint: true } }, // 2 notes
-    { lesson: 'mesure', templateId: 'RY-1-04' }, // perroquet rythmique
     { lesson: 'degres', templateId: 'IM-2-01', params: { degres: [1, 2, 3, 4, 5], nb_notes: 3, conjoint: true } },
     { lesson: 'degres', templateId: 'IM-2-01', params: { degres: [1, 2, 3, 4, 5], nb_notes: 4 } },
     { lesson: 'armure', templateId: 'RP-2-03' }, // la mélodie, puis l'écrire
@@ -90,16 +113,13 @@ export const LADDERS: Record<LadderPart, LadderEntry[]> = {
     { lesson: 'intervalles', templateId: 'IM-2-01', params: { degres: [1, 2, 3, 4, 5, 6, 7], nb_notes: 5, conjoint: false } }, // avec des sauts
     { lesson: 'accords_gamme', templateId: 'IM-3-01' },
     { lesson: 'accords_gamme', templateId: 'PQ-3-01' }, // reproduire la basse
-    { lesson: 'syncopes', templateId: 'RY-3-02' },
     { lesson: 'ii_v_i', templateId: 'IM-2-01', params: { degres: [1, 2, 3, 4, 5, 6, 7], nb_notes: 5, accompagnement: 'ii-V-I-I', bourdon: false } },
-    { lesson: 'swing', templateId: 'RY-4-02' },
     { lesson: 'mode_dorien', templateId: 'IM-5-01' },
     { lesson: 'mode_dorien', templateId: 'OR-5-06' }, // chanter la note du mode (si l'élève chante)
     { lesson: 'mode_mixolydien', templateId: 'IM-5-01', params: { degres: ['1', '2', '3', '4', '5', '6', 'b7'] } },
     { lesson: 'mode_lydien', templateId: 'IM-5-01', params: { degres: ['1', '2', '3', '#4', '5', '6', '7'] } },
     { lesson: 'mode_phrygien', templateId: 'IM-5-01', params: { degres: ['1', 'b2', 'b3', '4', '5', 'b6', 'b7'] } },
     { lesson: 'emprunts', templateId: 'PQ-3-01', params: { grilles: ['I-vi-IV-V', 'I-V-vi-IV', 'I-ii-V-I'] } },
-    { lesson: 'impaires', templateId: 'RY-5-02' },
     { lesson: 'ii_v_i', templateId: 'RP-4-01' }, // repiquer une phrase plus longue
     { lesson: 'conduite_voix', templateId: 'TE-6-03' },
   ],

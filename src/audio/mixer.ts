@@ -65,10 +65,14 @@ export class Mixer {
   }
 
   /** clics de métronome : accent sur le 1er temps de chaque mesure */
-  renderClickTrack(beats: number, tempo: number, perBar: number): { data: Float32Array; totalMs: number } {
+  /** silent : temps [début, fin[ sans clic (l'horloge interne tient le tempo seule pendant ce trou) */
+  renderClickTrack(beats: number, tempo: number, perBar: number, silent?: [number, number]): { data: Float32Array; totalMs: number } {
     const totalMs = (beats * 60000) / tempo;
     const out = new Float32Array(Math.ceil(((totalMs + 300) / 1000) * SR));
-    for (let i = 0; i < beats; i++) this.mixTone(out, (i * 60) / tempo, 0, 0.05, i % perBar === 0 ? 'clic_fort' : 'clic', 1);
+    for (let i = 0; i < beats; i++) {
+      if (silent && i >= silent[0] && i < silent[1]) continue;
+      this.mixTone(out, (i * 60) / tempo, 0, 0.05, i % perBar === 0 ? 'clic_fort' : 'clic', 1);
+    }
     return { data: out, totalMs };
   }
 

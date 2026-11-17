@@ -77,7 +77,9 @@ export type GeneratorId =
   | 'interval_theory' | 'interval_play' | 'minor_type_identify' | 'minor_scale_play' | 'sing_tokens' | 'function_family'
   | 'grid_bass_play' | 'circle_theory' | 'fifths_bass_play' | 'borrowed_origin' | 'progression_arpeggio_play' | 'mode_parent'
   | 'secondary_dominant_identify' | 'secondary_dominant_build' | 'extension_quality' | 'build_extension'
-  | 'melodic_mode_identify' | 'melodic_mode_theory' | 'voice_leading_next' | 'guide_tone_line' | 'sight_read';
+  | 'melodic_mode_identify' | 'melodic_mode_theory' | 'voice_leading_next' | 'guide_tone_line' | 'sight_read'
+  // séance : la tonique entendue une seule fois, puis des notes à situer ; garder le tempo pendant que le clic se tait
+  | 'tonic_memory' | 'internal_clock';
 
 export interface ExerciseTemplate {
   id: string;
@@ -127,6 +129,8 @@ export interface QuizItem {
   /** preview : exemple à écouter pour chaque réponse (ex. la gamme de chaque mode sur le bourdon) */
   choices: { id: string; label: string; preview?: NoteEvent[] }[];
   answerId: string;
+  /** joué une seule fois, avant la toute première écoute de la question (jamais à la réécoute) : la tonique à mémoriser */
+  intro?: NoteEvent[];
   display?: Display;
   /** collier : les réponses sont des intervalles (id = nombre de demi-tons), en cercle, une perle par demi-ton */
   layout?: 'collier';
@@ -143,7 +147,9 @@ export type Expected =
   | { kind: 'constraints'; allowedDegrees: number[]; endDegree?: number; minNotes: number }
   | { kind: 'free' }
   | { kind: 'transcribe'; items: DegreeItem[]; checkDur: boolean }
-  | { kind: 'figures'; items: RhythmSymbol[]; perBar: number; palette: RhythmSymbol[] };
+  | { kind: 'figures'; items: RhythmSymbol[]; perBar: number; palette: RhythmSymbol[] }
+  /** horloge interne : taper chaque temps ; le clic se tait de `silentFrom` à `silentTo` (temps), puis reprend */
+  | { kind: 'clock'; beats: number; silentFrom: number; silentTo: number };
 
 export type AnswerUI = 'quiz' | 'sequence' | 'tap' | 'select' | 'degrees' | 'sing' | 'free' | 'staff' | 'figures';
 
@@ -193,6 +199,8 @@ export interface Variant {
   minorContext?: boolean;
   /** classes de hauteur à mettre en couleur sur l'instrument (gammes chromatiques : blues, mineur…) */
   allowedPcs?: number[];
+  /** temps sans clic pendant la saisie (après le décompte) : [début, fin[ ; l'horloge interne tient le tempo seule */
+  clickSilent?: [number, number];
   /** le clic accompagne le modèle (dictée rythmique : décompte puis pulsation) */
   clickWithStimulus?: boolean;
   /** notes déjà écrites sur la portée (la 1re note d'une dictée) */
@@ -267,10 +275,12 @@ export interface CompetenceState {
 export type SessionBlock = 'echauffement' | 'remediation' | 'revision' | 'nouveaute' | 'impro' | 'reinjection'
   | 'routine_rythme' | 'routine_intervalles' | 'routine_audiation' | 'routine_repiquage' | 'routine_oreille' | 'routine_perroquet' | 'routine_noms' | 'routine_instrument' | 'routine_lecture' | 'consolidation'
   // workout 0.20.0
-  | 'confirmation' | 'application' | 'oreille' | 'mapping' | 'perroquet' | 'technique' | 'creer';
+  | 'confirmation' | 'application' | 'oreille' | 'mapping' | 'perroquet' | 'technique' | 'creer'
+  // 0.27.0 : le bloc rythme, les cartes de révision
+  | 'rythme' | 'carte';
 
-/** les parties de la séance : échauffement (technique), révision, entendre, trouver, rejouer, créer */
-export type WorkoutPart = 'revision' | 'oreille' | 'mapping' | 'perroquet' | 'technique' | 'creer';
+/** les parties de la séance : échauffement (technique), révision, entendre, rythme, trouver, rejouer, créer */
+export type WorkoutPart = 'revision' | 'oreille' | 'rythme' | 'mapping' | 'perroquet' | 'technique' | 'creer';
 
 export interface PlanItem {
   templateId: string;
@@ -286,6 +296,10 @@ export interface PlanItem {
   input?: 'micro' | 'ecran';
   /** confirmation d'une leçon : sa réussite la valide définitivement */
   confirmLesson?: string;
+  /** niveau de difficulté imposé (séance : tiré de l'XP du domaine) ; absent = l'escalier propre à l'exercice */
+  level?: number;
+  /** carte de révision (leçon#écran) : pas un exercice, une notion à se rappeler ; `templateId` vaut alors CARD_ITEM */
+  card?: string;
   /** module technique : gamme, étape, type (étape à franchir ou tempo évolutif) */
   tech?: { scale: string; stepIndex: number; maxStep: number; kind: 'step' | 'tempo'; label: string };
 }
